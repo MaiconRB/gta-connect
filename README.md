@@ -51,7 +51,7 @@ Visão completa de produto (contexto, decisões e histórico de evolução) em [
 
 ## Rodando localmente
 
-Pré-requisitos: .NET SDK 10+, Node.js 24+/npm, Docker Desktop, `dotnet-ef` (`dotnet tool install --global dotnet-ef`).
+Pré-requisitos: .NET SDK 10+, Node.js 26+/npm, Docker Desktop, `dotnet-ef` (`dotnet tool install --global dotnet-ef`).
 
 ### 1. Banco de dados
 
