@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/GtaConnect.Application.Tests/GtaConnect.Application.Tests.csproj" />
     <Project Path="tests/GtaConnect.Domain.Tests/GtaConnect.Domain.Tests.csproj" />
+    <Project Path="tests/GtaConnect.Integration.Tests/GtaConnect.Integration.Tests.csproj" />
   </Folder>
 </Solution>

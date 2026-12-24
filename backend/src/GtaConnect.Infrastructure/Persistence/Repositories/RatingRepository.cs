@@ -46,7 +46,7 @@ public class RatingRepository : IRatingRepository
                 Average = g.Average(r => r.Score),
                 Count = g.Count(),
                 // Fração de avaliações recebidas marcadas como sessão concluída — traduzível
-                // pro SQL Server como AVG(CASE WHEN ... THEN 1.0 ELSE 0.0 END), sem trazer as
+                // pro banco como AVG(CASE WHEN ... THEN 1.0 ELSE 0.0 END), sem trazer as
                 // linhas pra memória antes de agregar.
                 CompletionRate = g.Average(r => r.CompletedSession ? 1.0 : 0.0),
             })

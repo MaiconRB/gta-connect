@@ -1,4 +1,5 @@
 using GtaConnect.Domain.Entities;
+using GtaConnect.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -17,7 +18,11 @@ public class ConnectionConfiguration : IEntityTypeConfiguration<Connection>
 
         // Rede de segurança contra corrida — a checagem "já existe pedido nos dois
         // sentidos" roda na Application antes de criar (ver ConnectionService).
-        builder.HasIndex(c => new { c.RequesterProfileId, c.AddresseeProfileId }).IsUnique();
+        // Recusadas ficam fora do índice: pedir de novo depois de uma recusa cria outra
+        // linha para o mesmo par, e sem o filtro isso estourava como erro 500.
+        builder.HasIndex(c => new { c.RequesterProfileId, c.AddresseeProfileId })
+            .IsUnique()
+            .HasFilter($"\"{nameof(Connection.Status)}\" <> {(int)ConnectionStatus.Declined}");
 
         // Sustenta a listagem de "pedidos recebidos" (filtro por AddresseeProfileId).
         builder.HasIndex(c => c.AddresseeProfileId);

@@ -63,7 +63,7 @@ public class PlayerProfileRepository : IPlayerProfileRepository
             query = query.Where(p => p.Region == filter.Region);
         }
 
-        // Bitwise "&" direto na expressão LINQ — traduz pro operador nativo do SQL Server.
+        // Bitwise "&" direto na expressão LINQ — traduz pro operador nativo do PostgreSQL.
         // NUNCA usar Enum.HasFlag aqui: não é traduzido pelo EF Core, cai em avaliação
         // client-side (traz a tabela inteira pra memória antes de filtrar).
         if (filter.PlaystyleTags != PlaystyleTag.None)
@@ -86,9 +86,8 @@ public class PlayerProfileRepository : IPlayerProfileRepository
         //    não afunda quem é novo, mas também não empata artificialmente com quem já provou
         //    ser confiável.
         //  - Sobreposição de PlaystyleTags (peso 3 por tag em comum) e AvailabilityTags (peso 3):
-        //    contagem de bits em comum via CASE explícito por bit — SQL Server não tem BIT_COUNT
-        //    traduzível pelo EF Core, então cada tag vira um CASE WHEN separado (ver PROJETO.md,
-        //    é um dos motivos pra migrar pra Postgres no futuro).
+        //    contagem de bits em comum via CASE explícito por bit — o EF Core não
+        //    traduz bit_count(), então cada tag vira um CASE WHEN separado.
         //  - Mesma região (peso 10).
         //
         // IsOnline fica DE FORA do score: presença vive só em memória (InMemoryPresenceTracker),

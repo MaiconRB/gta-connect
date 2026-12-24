@@ -4,7 +4,7 @@
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white)
-![SQL Server](https://img.shields.io/badge/SQL_Server-2022-CC2927?logo=microsoftsqlserver&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
 ![SignalR](https://img.shields.io/badge/SignalR-real--time-informational)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
 
@@ -24,7 +24,7 @@ O GTA Connect ataca isso diretamente: conexões (tipo pedido de amizade) só exi
 - **Clean Architecture de verdade.** `Domain` sem dependência nenhuma de infraestrutura, entidades ricas com factory methods e invariantes protegidas (não anemic model), `Application` orquestrando via services (sem MediatR/CQRS — decisão consciente pro tamanho do projeto), EF Core isolado na `Infrastructure`.
 - **i18n ponta a ponta.** Não é só o frontend — mensagens de erro do backend (validação, Identity, exceções de domínio) são localizadas via `Accept-Language` com recurso compartilhado, então um erro de validação chega traduzido pro cliente sem tradução manual em cada endpoint.
 - **Moderação com roles reais.** Painel de revisão de denúncias protegido por role de verdade do ASP.NET Identity (não uma lista de e-mail solta), com banimento reaproveitando o lockout nativo do Identity.
-- **~200 testes automatizados** no backend (xUnit, Domain + Application), cobrindo entidades, validators e services.
+- **Mais de 220 testes automatizados** no backend (xUnit): unitários de entidades, validators e services, e de integração com a API real contra um PostgreSQL descartável (Testcontainers), incluindo SignalR.
 
 ## Stack
 
@@ -33,7 +33,7 @@ O GTA Connect ataca isso diretamente: conexões (tipo pedido de amizade) só exi
 | Backend | .NET 10 · Clean Architecture (`Domain` / `Application` / `Infrastructure` / `Api`) · ASP.NET Core Identity + JWT · EF Core |
 | Frontend | Angular 22 (standalone components, signals) · Tailwind CSS v4 · ngx-translate · Angular CDK |
 | Tempo real | SignalR (chat, notificações, presença) |
-| Banco | SQL Server 2022 (Docker) |
+| Banco | PostgreSQL 18 (Docker) |
 | E-mail (dev) | MailKit + Mailpit |
 
 ## Funcionalidades
@@ -57,14 +57,14 @@ Pré-requisitos: .NET SDK 10+, Node.js 26+/npm, Docker Desktop, `dotnet-ef` (`do
 
 ```bash
 cp .env.example .env   # ajuste a senha se quiser
-docker compose up -d   # SQL Server 2022 + Mailpit (SMTP fake em localhost:8025)
+docker compose up -d   # PostgreSQL 18 + Mailpit (SMTP fake em localhost:8025)
 ```
 
 ### 2. Backend
 
 ```bash
 cd backend/src/GtaConnect.Api
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=GtaConnect;User Id=sa;Password=<definida-no-seu-env>;TrustServerCertificate=True;"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=gtaconnect;Username=gtaconnect;Password=<definida-no-seu-env>"
 dotnet user-secrets set "Jwt:SecretKey" "<gere-uma-chave-aleatoria-de-32-mais-caracteres>"
 ```
 
@@ -109,7 +109,7 @@ Idempotente (rodar de novo só completa o que falta, não duplica). Só funciona
 ## Testes
 
 ```bash
-# Backend
+# Backend (os testes de integração sobem um PostgreSQL próprio — precisa do Docker aberto)
 cd backend && dotnet test
 
 # Frontend
