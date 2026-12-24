@@ -77,7 +77,7 @@
                   <img [src]="post.photoPath" alt="" loading="lazy" class="w-full rounded-lg mb-2" />
                 }
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-neutral-500">{{ post.createdAtUtc | date: 'short' }}</span>
+                  <span class="text-xs text-neutral-500">{{ post.createdAtUtc | date: 'short' : undefined : (currentLang() ?? 'pt-BR') }}</span>
                   <button
                     type="button"
                     (click)="deletePost(post.id)"

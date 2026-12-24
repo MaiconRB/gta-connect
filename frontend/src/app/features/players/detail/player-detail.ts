@@ -223,6 +223,7 @@ export class PlayerDetail {
     this.socialService.logSession(connectionId).subscribe({
       next: () => {
         this.isLoggingSession.set(false);
+        this.resetRatingForm();
         this.loadConnectionStatus();
       },
       error: (error: HttpErrorResponse) => {
@@ -257,6 +258,17 @@ export class PlayerDetail {
           this.isRating.set(false);
         },
       });
+  }
+
+  // Sessão nova = avaliação nova: sem isso, a nota da sessão anterior ficava marcada
+  // e podia ser reenviada sem querer.
+  private resetRatingForm(): void {
+    this.ratingScore.set(0);
+    this.ratingComment.set('');
+    this.completedSession.set(true);
+    this.knewWhatToDo.set(true);
+    this.wasToxic.set(false);
+    this.ratingSent.set(false);
   }
 
   private loadConnectionStatus(): void {

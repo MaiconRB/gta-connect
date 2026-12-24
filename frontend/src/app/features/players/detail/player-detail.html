@@ -10,7 +10,7 @@
       } @else if (loadError()) {
         <app-error-message [message]="loadError()" />
       } @else if (player(); as p) {
-        <div class="flex items-center gap-4 mb-6">
+        <div class="flex flex-wrap items-center gap-4 mb-6">
           <app-player-avatar [src]="p.avatarPath" [displayName]="p.displayName" size="lg" [online]="p.isOnline" />
           <div class="flex-1">
             <h1 class="font-display text-xl font-bold text-white">{{ p.displayName }}</h1>
@@ -28,7 +28,7 @@
           </div>
           <a
             [routerLink]="['/mensagens/with', p.id]"
-            class="shrink-0 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 font-medium text-sm px-4 py-2 transition-colors"
+            class="w-full sm:w-auto shrink-0 text-center rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 font-medium text-sm px-4 py-2 transition-colors"
           >
             {{ 'players.sendMessage' | translate }}
           </a>

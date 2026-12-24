@@ -82,7 +82,7 @@
               <app-player-avatar [src]="post.authorAvatarPath" [displayName]="post.authorDisplayName" size="sm" [lazy]="true" />
               <div class="flex-1 min-w-0">
                 <p class="text-white font-medium">{{ post.authorDisplayName }}</p>
-                <p class="text-xs text-neutral-500">{{ post.createdAtUtc | date: 'short' }}</p>
+                <p class="text-xs text-neutral-500">{{ post.createdAtUtc | date: 'short' : undefined : (currentLang() ?? 'pt-BR') }}</p>
               </div>
               @if (post.authorProfileId === myProfileId()) {
                 <button

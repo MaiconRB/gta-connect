@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { extractErrorMessage } from '../../../core/http/problem-details.util';
 import { REPORT_REASON_OPTIONS } from '../../../core/moderation/moderation.models';
 import { ModerationReviewService } from '../../../core/moderation-review/moderation-review.service';
@@ -20,6 +21,7 @@ import { ConfirmDialogService } from '../../../core/confirm/confirm-dialog.servi
   styleUrl: './reported-profile-detail-page.css',
 })
 export class ReportedProfileDetailPage {
+  protected readonly currentLang = inject(LanguageService).currentLang;
   private readonly route = inject(ActivatedRoute);
   private readonly moderationReviewService = inject(ModerationReviewService);
   private readonly toast = inject(ToastService);

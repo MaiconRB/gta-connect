@@ -32,8 +32,13 @@ export class ConfirmDialogService {
 
     const ref = this.dialog.open<boolean, ConfirmDialogData>(ConfirmDialogComponent, {
       data,
-      panelClass: 'flex items-center justify-center',
-      backdropClass: 'bg-neutral-950/70',
+      role: 'alertdialog',
+      // Sempre array: o CDK repassa cada item pro classList.add(), que lança
+      // InvalidCharacterError se receber uma string com espaços.
+      panelClass: ['flex', 'items-center', 'justify-center', 'px-4'],
+      width: '100%',
+      maxWidth: '26rem',
+      backdropClass: ['bg-neutral-950/70'],
     });
 
     return firstValueFrom(ref.closed).then((result) => result ?? false);

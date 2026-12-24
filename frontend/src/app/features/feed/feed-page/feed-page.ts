@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { extractErrorMessage } from '../../../core/http/problem-details.util';
 import { FeedService } from '../../../core/feed/feed.service';
 import { Post } from '../../../core/feed/feed.models';
@@ -22,6 +23,7 @@ const PAGE_SIZE = 20;
   styleUrl: './feed-page.css',
 })
 export class FeedPage {
+  protected readonly currentLang = inject(LanguageService).currentLang;
   private readonly feedService = inject(FeedService);
   private readonly profileService = inject(ProfileService);
   private readonly toast = inject(ToastService);
