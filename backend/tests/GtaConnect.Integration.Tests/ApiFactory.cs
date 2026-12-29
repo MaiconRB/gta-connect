@@ -18,6 +18,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string ModeratorEmail = "moderador@teste.local";
 
+    /// <summary>Também está na lista de moderadores, mas nenhum teste confirma este e-mail.</summary>
+    public const string UnconfirmedModeratorEmail = "moderador-sem-confirmar@teste.local";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
     private readonly string _webRoot = Directory.CreateTempSubdirectory("gtaconnect-tests-").FullName;
 
@@ -48,6 +51,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Email:FromEmail", "teste@teste.local");
         builder.UseSetting("FrontendUrl", "http://app.teste");
         builder.UseSetting("ModeratorEmails:0", ModeratorEmail);
+        builder.UseSetting("ModeratorEmails:1", UnconfirmedModeratorEmail);
+        // Todos os testes saem do mesmo "IP"; o limite de verdade tem um teste próprio.
+        builder.UseSetting("RateLimiting:AuthPerMinute", "100000");
+        builder.UseSetting("RateLimiting:EmailPerQuarterHour", "100000");
+        builder.UseSetting("RateLimiting:GeneralPerMinute", "100000");
 
         builder.ConfigureServices(services =>
         {

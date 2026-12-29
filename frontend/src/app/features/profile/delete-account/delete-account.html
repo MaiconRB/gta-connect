@@ -1,0 +1,40 @@
+@if (isOpen()) {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="mt-4 space-y-3 rounded-lg border border-red-500/40 bg-red-500/5 p-4">
+    <h2 class="text-sm font-medium text-white">{{ 'profile.deleteAccount.title' | translate }}</h2>
+    <p class="text-xs text-neutral-300">{{ 'profile.deleteAccount.warning' | translate }}</p>
+    <app-inline-error [message]="errorMessage()" />
+
+    <div>
+      <label for="deletePassword" class="block text-xs font-medium text-neutral-300 mb-1">{{ 'profile.deleteAccount.passwordLabel' | translate }}</label>
+      <input
+        id="deletePassword"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        class="w-full rounded-lg bg-neutral-800 border border-neutral-700 text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+      />
+    </div>
+
+    <div class="flex gap-3">
+      <button
+        type="submit"
+        [disabled]="form.invalid || isSubmitting()"
+        class="flex-1 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-sm py-2 transition-colors"
+      >
+        {{ (isSubmitting() ? 'profile.deleteAccount.deleting' : 'profile.deleteAccount.confirm') | translate }}
+      </button>
+      <button
+        type="button"
+        (click)="close()"
+        [disabled]="isSubmitting()"
+        class="flex-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-medium text-sm py-2 transition-colors"
+      >
+        {{ 'profile.cancelButton' | translate }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <button type="button" (click)="isOpen.set(true)" class="block w-full text-center mt-3 text-xs text-neutral-500 hover:text-red-400 transition-colors">
+    {{ 'profile.deleteAccount.open' | translate }}
+  </button>
+}

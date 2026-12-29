@@ -12,12 +12,7 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequestDto>
             .NotEmpty()
             .EmailAddress();
 
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .MinimumLength(8)
-            .Matches("[A-Z]").WithMessage(localizer["Password_RequiresUppercase"])
-            .Matches("[a-z]").WithMessage(localizer["Password_RequiresLowercase"])
-            .Matches("[0-9]").WithMessage(localizer["Password_RequiresDigit"]);
+        RuleFor(x => x.Password).ValidPassword(localizer);
 
         RuleFor(x => x.DisplayName)
             .NotEmpty()

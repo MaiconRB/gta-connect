@@ -34,6 +34,7 @@
         @if (form.controls.password.invalid && form.controls.password.touched) {
           <p class="mt-1 text-xs text-red-400">{{ 'auth.login.passwordRequired' | translate }}</p>
         }
+        <a routerLink="/esqueci-senha" class="mt-2 inline-block text-xs text-amber-400 hover:text-amber-300">{{ 'auth.login.forgotPassword' | translate }}</a>
       </div>
 
       <button

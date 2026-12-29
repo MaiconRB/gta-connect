@@ -9,7 +9,8 @@
       "submit": "Sign in",
       "submitting": "Signing in...",
       "noAccount": "Don't have an account yet?",
-      "createAccount": "Create account"
+      "createAccount": "Create account",
+      "forgotPassword": "Forgot my password"
     },
     "register": {
       "title": "Create account",
@@ -38,6 +39,24 @@
       "errorTitle": "Invalid or expired link",
       "errorMessage": "This confirmation link is not valid or has expired. Please request a new email.",
       "backToLogin": "Back to login"
+    },
+    "sessionExpired": "Your session has ended. Sign in again to continue.",
+    "forgotPassword": {
+      "title": "Forgot your password?",
+      "subtitle": "We'll send you a link to create a new one.",
+      "submit": "Send link",
+      "submitting": "Sending...",
+      "sent": "If there is an account with that email, the link will arrive in a few minutes. Check your spam folder too."
+    },
+    "resetPassword": {
+      "title": "Create a new password",
+      "subtitle": "You will need to sign in again on all your devices.",
+      "passwordLabel": "New password",
+      "submit": "Save new password",
+      "submitting": "Saving...",
+      "newLink": "Request another link",
+      "invalidLink": "This link is incomplete. Request another one.",
+      "success": "Password changed. Sign in with your new password."
     }
   },
   "profile": {
@@ -91,6 +110,15 @@
       "noite": "Evening",
       "madrugada": "Late night",
       "fimDeSemana": "Weekends"
+    },
+    "deleteAccount": {
+      "open": "Delete my account",
+      "title": "Delete your account?",
+      "warning": "This deletes your profile, posts, conversations and connections, and cannot be undone. Ratings you gave still count for other players, without your comment.",
+      "passwordLabel": "Enter your password to confirm",
+      "confirm": "Delete forever",
+      "deleting": "Deleting...",
+      "done": "Your account has been deleted."
     }
   },
   "players": {

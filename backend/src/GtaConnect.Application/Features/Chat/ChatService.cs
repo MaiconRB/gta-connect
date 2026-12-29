@@ -37,7 +37,8 @@ public class ChatService : IChatService
         var recipientProfile = await _playerProfileRepository.GetByIdAsync(recipientProfileId, cancellationToken)
             ?? throw new NotFoundException(nameof(PlayerProfile), recipientProfileId);
 
-        if (await _blockRepository.ExistsEitherDirectionAsync(senderProfile.Id, recipientProfile.Id, cancellationToken))
+        // O token só é conferido ao abrir a conexão do chat, então quem foi banido com ela aberta é barrado aqui.
+        if (senderProfile.IsBanned || await _blockRepository.ExistsEitherDirectionAsync(senderProfile.Id, recipientProfile.Id, cancellationToken))
         {
             throw new ArgumentException("Você não pode enviar mensagem para este jogador.", nameof(recipientProfileId));
         }

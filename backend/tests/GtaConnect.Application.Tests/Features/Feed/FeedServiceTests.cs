@@ -1,4 +1,3 @@
-using System.Text;
 using GtaConnect.Application.Common;
 using GtaConnect.Application.Common.Interfaces;
 using GtaConnect.Application.Features.Feed;
@@ -65,11 +64,11 @@ public class FeedServiceTests
     {
         var userId = Guid.NewGuid();
         var author = CreateValidProfile(userId);
-        using var photoStream = new MemoryStream(Encoding.UTF8.GetBytes("fake-image-bytes"));
+        using var photoStream = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         _playerProfileRepositoryMock.Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(author);
         _photoStorageServiceMock
-            .Setup(s => s.SavePostPhotoAsync(photoStream, "foto.jpg", It.IsAny<CancellationToken>()))
+            .Setup(s => s.SavePostPhotoAsync(photoStream, "post.jpg", It.IsAny<CancellationToken>()))
             .ReturnsAsync("/uploads/posts/abc.jpg");
 
         var result = await _sut.CreatePostAsync(userId, null, photoStream, "foto.jpg", 1024);

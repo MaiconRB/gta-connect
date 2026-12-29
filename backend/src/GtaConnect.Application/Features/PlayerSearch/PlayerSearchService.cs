@@ -67,6 +67,11 @@ public class PlayerSearchService : IPlayerSearchService
         var profile = await _playerProfileRepository.GetByIdAsync(profileId, cancellationToken)
             ?? throw new NotFoundException(nameof(PlayerProfile), profileId);
 
+        if (profile.IsBanned)
+        {
+            throw new NotFoundException(nameof(PlayerProfile), profileId);
+        }
+
         var aggregates = await _ratingRepository.GetAggregatesAsync([profile.Id], cancellationToken);
 
         return ToSummaryDto(profile, aggregates);

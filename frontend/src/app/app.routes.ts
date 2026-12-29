@@ -82,5 +82,14 @@ export const routes: Routes = [
     path: 'confirmar-email',
     loadComponent: () => import('./features/auth/confirm-email/confirm-email').then((m) => m.ConfirmEmail),
   },
+  {
+    path: 'esqueci-senha',
+    loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
+    // Sem guestGuard: o link do e-mail precisa abrir mesmo com uma sessão ativa no navegador.
+    path: 'redefinir-senha',
+    loadComponent: () => import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
   { path: '**', redirectTo: 'login' },
 ];

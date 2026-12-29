@@ -15,4 +15,7 @@ public interface IPhotoStorageService
 
     /// <summary>Mesma ideia de SaveAvatarAsync, mas salva em uploads/posts (ex: "/uploads/posts/{guid}.jpg").</summary>
     Task<string> SavePostPhotoAsync(Stream content, string fileName, CancellationToken cancellationToken = default);
+
+    /// <summary>Apaga uma foto pelo caminho relativo devolvido ao salvar. Não falha se ela já não existir.</summary>
+    Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default);
 }

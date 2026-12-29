@@ -9,7 +9,8 @@
       "submit": "Entrar",
       "submitting": "Entrando...",
       "noAccount": "Ainda não tem conta?",
-      "createAccount": "Criar conta"
+      "createAccount": "Criar conta",
+      "forgotPassword": "Esqueci minha senha"
     },
     "register": {
       "title": "Criar conta",
@@ -38,6 +39,24 @@
       "errorTitle": "Link inválido ou expirado",
       "errorMessage": "Este link de confirmação não é válido ou já expirou. Solicite um novo e-mail.",
       "backToLogin": "Voltar para o login"
+    },
+    "sessionExpired": "Sua sessão terminou. Entre de novo para continuar.",
+    "forgotPassword": {
+      "title": "Esqueceu a senha?",
+      "subtitle": "Enviamos um link para você criar outra.",
+      "submit": "Enviar link",
+      "submitting": "Enviando...",
+      "sent": "Se houver uma conta com esse e-mail, o link chega em alguns minutos. Confira também o spam."
+    },
+    "resetPassword": {
+      "title": "Criar nova senha",
+      "subtitle": "Você vai precisar entrar de novo em todos os aparelhos.",
+      "passwordLabel": "Nova senha",
+      "submit": "Salvar nova senha",
+      "submitting": "Salvando...",
+      "newLink": "Pedir outro link",
+      "invalidLink": "Este link está incompleto. Peça outro.",
+      "success": "Senha alterada. Entre com a nova senha."
     }
   },
   "profile": {
@@ -91,6 +110,15 @@
       "noite": "Noite",
       "madrugada": "Madrugada",
       "fimDeSemana": "Fim de semana"
+    },
+    "deleteAccount": {
+      "open": "Excluir minha conta",
+      "title": "Excluir sua conta?",
+      "warning": "Isso apaga seu perfil, posts, conversas e conexões, e não pode ser desfeito. As notas que você deu continuam valendo para os outros jogadores, sem o seu comentário.",
+      "passwordLabel": "Digite sua senha para confirmar",
+      "confirm": "Excluir para sempre",
+      "deleting": "Excluindo...",
+      "done": "Sua conta foi excluída."
     }
   },
   "players": {

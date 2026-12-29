@@ -44,8 +44,64 @@ public class IdentityService : IIdentityService
             return null;
         }
 
-        var isPasswordValid = await _userManager.CheckPasswordAsync(user, password);
-        return isPasswordValid ? user.Id : null;
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            return null;
+        }
+
+        if (!await _userManager.CheckPasswordAsync(user, password))
+        {
+            await _userManager.AccessFailedAsync(user);
+            return null;
+        }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
+        return user.Id;
+    }
+
+    public async Task DeleteUserAsync(Guid userId)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is not null)
+        {
+            await _userManager.DeleteAsync(user);
+        }
+    }
+
+    public async Task<string> GetSecurityStampAsync(Guid userId)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new InvalidOperationException($"Usuario {userId} nao encontrado.");
+
+        return await _userManager.GetSecurityStampAsync(user);
+    }
+
+    public async Task<PasswordResetToken?> GeneratePasswordResetTokenAsync(string email)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        return user is null
+            ? null
+            : new PasswordResetToken(user.Id, EncodeToken(await _userManager.GeneratePasswordResetTokenAsync(user)));
+    }
+
+    public async Task<bool> ResetPasswordAsync(Guid userId, string token, string newPassword)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || DecodeToken(token) is not { } rawToken)
+        {
+            return false;
+        }
+
+        // ResetPasswordAsync troca o SecurityStamp, o que invalida o proprio link e as sessoes abertas.
+        var result = await _userManager.ResetPasswordAsync(user, rawToken, newPassword);
+        if (!result.Succeeded)
+        {
+            return false;
+        }
+
+        await _userManager.SetLockoutEndDateAsync(user, null);
+        await _userManager.ResetAccessFailedCountAsync(user);
+        return true;
     }
 
     public async Task<string?> GetUserEmailAsync(Guid userId)
@@ -67,9 +123,7 @@ public class IdentityService : IIdentityService
 
         var rawToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 
-        // Tokens do Identity contem caracteres especiais (+, /, =) que quebram URLs.
-        // WebEncoders.Base64UrlEncode produz um token seguro para query string.
-        return WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+        return EncodeToken(rawToken);
     }
 
     public async Task<bool> ConfirmEmailAsync(Guid userId, string encodedToken)
@@ -77,16 +131,7 @@ public class IdentityService : IIdentityService
         var user = await _userManager.FindByIdAsync(userId.ToString());
         if (user is null) return false;
 
-        // Reverter a codificacao Base64Url feita em GenerateEmailConfirmationTokenAsync.
-        string rawToken;
-        try
-        {
-            rawToken = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
-        }
-        catch
-        {
-            return false;
-        }
+        if (DecodeToken(encodedToken) is not { } rawToken) return false;
 
         var result = await _userManager.ConfirmEmailAsync(user, rawToken);
         return result.Succeeded;
@@ -120,32 +165,19 @@ public class IdentityService : IIdentityService
         return shouldBeModerator;
     }
 
-    public async Task BanUserAsync(Guid userId)
+    // Tokens do Identity contem caracteres especiais (+, /, =) que quebram URLs.
+    private static string EncodeToken(string rawToken) =>
+        WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
+
+    private static string? DecodeToken(string encodedToken)
     {
-        var user = await _userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
+        try
         {
-            return;
+            return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
         }
-
-        await _userManager.SetLockoutEnabledAsync(user, true);
-        await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
-    }
-
-    public async Task UnbanUserAsync(Guid userId)
-    {
-        var user = await _userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
+        catch (FormatException)
         {
-            return;
+            return null;
         }
-
-        await _userManager.SetLockoutEndDateAsync(user, null);
-    }
-
-    public async Task<bool> IsUserBannedAsync(Guid userId)
-    {
-        var user = await _userManager.FindByIdAsync(userId.ToString());
-        return user is not null && await _userManager.IsLockedOutAsync(user);
     }
 }

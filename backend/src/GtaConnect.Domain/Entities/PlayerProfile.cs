@@ -38,6 +38,14 @@ public class PlayerProfile
 
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Banimento é estado do perfil, não o lockout do Identity: o lockout serve para tentativas
+    /// de senha (temporário), e aqui busca e feed conseguem filtrar direto no banco.
+    /// </summary>
+    public DateTime? BannedAtUtc { get; private set; }
+
+    public bool IsBanned => BannedAtUtc is not null;
+
     // Construtor privado: o EF Core materializa entidades sem passar pelas regras de
     // negócio do "Create" abaixo. Fora do EF Core, a única forma de criar um PlayerProfile
     // válido é pelo factory method.
@@ -118,6 +126,10 @@ public class PlayerProfile
         Region = region;
         AvailabilityTags = availabilityTags;
     }
+
+    public void Ban() => BannedAtUtc ??= DateTime.UtcNow;
+
+    public void Unban() => BannedAtUtc = null;
 
     /// <summary>
     /// Método separado de UpdateProfile de propósito: upload de foto é uma ação
