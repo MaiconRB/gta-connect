@@ -16,6 +16,7 @@ public class JwtSettings
     [Required, MinLength(32, ErrorMessage = "A chave JWT deve ter ao menos 32 caracteres.")]
     public required string SecretKey { get; set; }
 
-    [Range(1, 1440)]
+    /// <summary>Pode ser longa porque cada requisição confere se a sessão ainda vale (ver SessionValidator).</summary>
+    [Range(1, 43200)]
     public int ExpirationMinutes { get; set; } = 60;
 }

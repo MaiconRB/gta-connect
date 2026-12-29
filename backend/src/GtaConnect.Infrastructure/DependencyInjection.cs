@@ -35,6 +35,8 @@ public static class DependencyInjection
                 options.Password.RequireLowercase = true;
                 options.Password.RequireUppercase = true;
                 options.User.RequireUniqueEmail = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
@@ -58,7 +60,12 @@ public static class DependencyInjection
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IPhotoStorageService, LocalDiskPhotoStorageService>();
-        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<IAccountDeletionRepository, AccountDeletionRepository>();
+        services.AddScoped<SessionValidator>();
+        services.AddScoped<SmtpEmailService>();
+        services.AddSingleton<QueuedEmailService>();
+        services.AddSingleton<IEmailService>(provider => provider.GetRequiredService<QueuedEmailService>());
+        services.AddHostedService<EmailSenderWorker>();
         services.AddSingleton<IPresenceTracker, InMemoryPresenceTracker>();
 
         services.AddOptions<EmailSettings>()

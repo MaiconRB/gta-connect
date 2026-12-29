@@ -101,12 +101,12 @@ public class ProfileServiceTests
     }
 
     [Fact]
-    public async Task UploadAvatarAsync_ComExtensaoInvalida_LancaValidationAppExceptionSemSalvar()
+    public async Task UploadAvatarAsync_ComConteudoQueNaoEImagem_LancaValidationAppExceptionSemSalvar()
     {
         var userId = Guid.NewGuid();
         using var content = new MemoryStream([1, 2, 3]);
 
-        await Assert.ThrowsAsync<ValidationAppException>(() => _sut.UploadAvatarAsync(userId, content, "avatar.gif", content.Length));
+        await Assert.ThrowsAsync<ValidationAppException>(() => _sut.UploadAvatarAsync(userId, content, "avatar.jpg", content.Length));
 
         _photoStorageServiceMock.Verify(s => s.SaveAvatarAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -124,11 +124,12 @@ public class ProfileServiceTests
     }
 
     [Fact]
-    public async Task UploadAvatarAsync_ComArquivoValido_SalvaEAtualizaPerfil()
+    public async Task UploadAvatarAsync_ComArquivoValido_SalvaComAExtensaoRealEApagaAAnterior()
     {
         var userId = Guid.NewGuid();
         var profile = CreateValidProfile(userId);
-        using var content = new MemoryStream([1, 2, 3]);
+        profile.SetAvatar("/uploads/avatars/antiga.jpg");
+        using var content = new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         _playerProfileRepositoryMock
             .Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
@@ -138,8 +139,9 @@ public class ProfileServiceTests
             .Setup(s => s.SaveAvatarAsync(content, "avatar.jpg", It.IsAny<CancellationToken>()))
             .ReturnsAsync("/uploads/avatars/abc.jpg");
 
-        var result = await _sut.UploadAvatarAsync(userId, content, "avatar.jpg", content.Length);
+        var result = await _sut.UploadAvatarAsync(userId, content, "avatar.png", content.Length);
 
+        _photoStorageServiceMock.Verify(s => s.DeleteAsync("/uploads/avatars/antiga.jpg", It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal("/uploads/avatars/abc.jpg", result.AvatarPath);
         _playerProfileRepositoryMock.Verify(r => r.UpdateAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
     }

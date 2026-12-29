@@ -44,6 +44,7 @@ public class FeedRepository : IFeedRepository
             where !excludedProfileIds.Contains(p.AuthorProfileId)
             where onlyProfileIds == null || onlyProfileIds.Contains(p.AuthorProfileId)
             join author in _dbContext.PlayerProfiles on p.AuthorProfileId equals author.Id
+            where author.BannedAtUtc == null
             select new { Post = p, Author = author };
 
         var totalCount = await query.CountAsync(cancellationToken);

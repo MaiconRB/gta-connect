@@ -55,6 +55,21 @@ export class AuthService {
     return this.http.post<void>(`${environment.apiUrl}/auth/resend-confirmation`, {});
   }
 
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/auth/forgot-password`, { email });
+  }
+
+  /** Trocar a senha derruba todas as sessões abertas, inclusive a deste navegador. */
+  resetPassword(userId: string, token: string, newPassword: string): Observable<void> {
+    return this.http
+      .post<void>(`${environment.apiUrl}/auth/reset-password`, { userId, token, newPassword })
+      .pipe(tap(() => this.logout()));
+  }
+
+  deleteAccount(password: string): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/auth/delete-account`, { password }).pipe(tap(() => this.logout()));
+  }
+
   private markEmailAsConfirmed(): void {
     const current = this.authState();
     if (!current) return;

@@ -9,7 +9,13 @@ public interface IIdentityService
 {
     Task<CreateUserResult> CreateUserAsync(string email, string password);
 
-    /// <summary>Retorna o Id do usuario se as credenciais forem validas, ou null caso contrario.</summary>
+    /// <summary>Desfaz um cadastro que nao chegou a ganhar perfil.</summary>
+    Task DeleteUserAsync(Guid userId);
+
+    /// <summary>
+    /// Retorna o Id do usuario se as credenciais forem validas, ou null caso contrario. Erros seguidos
+    /// travam a conta por um tempo, e ai ate a senha certa devolve null.
+    /// </summary>
     Task<Guid?> ValidateCredentialsAsync(string email, string password);
 
     /// <summary>Retorna o e-mail do usuario pelo Id, ou null se nao encontrado.</summary>
@@ -27,12 +33,16 @@ public interface IIdentityService
     /// <summary>Concede ou revoga a role "Moderator" pra deixar em sincronia com shouldBeModerator. Retorna o status final.</summary>
     Task<bool> SyncModeratorRoleAsync(Guid userId, bool shouldBeModerator);
 
-    /// <summary>Bane o usuario permanentemente (lockout nativo do Identity).</summary>
-    Task BanUserAsync(Guid userId);
+    /// <summary>Carimbo que muda quando a senha muda. Vai no token, e um token com carimbo antigo deixa de valer.</summary>
+    Task<string> GetSecurityStampAsync(Guid userId);
 
-    Task UnbanUserAsync(Guid userId);
+    /// <summary>Gera um token de redefinicao de senha (Base64Url), ou null se nao houver conta com o e-mail.</summary>
+    Task<PasswordResetToken?> GeneratePasswordResetTokenAsync(string email);
 
-    Task<bool> IsUserBannedAsync(Guid userId);
+    /// <summary>Troca a senha, libera a conta se estiver travada e invalida as sessoes abertas.</summary>
+    Task<bool> ResetPasswordAsync(Guid userId, string token, string newPassword);
 }
 
 public record CreateUserResult(bool Succeeded, Guid? UserId, IReadOnlyList<string> Errors);
+
+public record PasswordResetToken(Guid UserId, string Token);

@@ -14,7 +14,6 @@ public class ModerationReviewServiceTests
     private readonly Mock<IFeedRepository> _feedRepositoryMock = new();
     private readonly Mock<IFeedService> _feedServiceMock = new();
     private readonly Mock<IPlayerProfileRepository> _playerProfileRepositoryMock = new();
-    private readonly Mock<IIdentityService> _identityServiceMock = new();
     private readonly ModerationReviewService _sut;
 
     public ModerationReviewServiceTests()
@@ -23,8 +22,7 @@ public class ModerationReviewServiceTests
             _reportRepositoryMock.Object,
             _feedRepositoryMock.Object,
             _feedServiceMock.Object,
-            _playerProfileRepositoryMock.Object,
-            _identityServiceMock.Object);
+            _playerProfileRepositoryMock.Object);
     }
 
     private static PlayerProfile CreateValidProfile(Guid userId, string displayName = "Jogador") =>
@@ -64,7 +62,7 @@ public class ModerationReviewServiceTests
         _playerProfileRepositoryMock.Setup(r => r.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
         _reportRepositoryMock.Setup(r => r.GetByReportedProfileAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(reports);
         _feedRepositoryMock.Setup(r => r.GetByAuthorAsync(profile.Id, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(posts);
-        _identityServiceMock.Setup(s => s.IsUserBannedAsync(applicationUserId)).ReturnsAsync(true);
+        profile.Ban();
 
         var result = await _sut.GetReportedProfileDetailAsync(profile.Id);
 
@@ -105,7 +103,7 @@ public class ModerationReviewServiceTests
     }
 
     [Fact]
-    public async Task BanProfileAsync_ResolvePerfilEDelegaPraIdentityService()
+    public async Task BanProfileAsync_MarcaOPerfilEPersiste()
     {
         var applicationUserId = Guid.NewGuid();
         var profile = CreateValidProfile(applicationUserId);
@@ -113,7 +111,8 @@ public class ModerationReviewServiceTests
 
         await _sut.BanProfileAsync(profile.Id);
 
-        _identityServiceMock.Verify(s => s.BanUserAsync(applicationUserId), Times.Once);
+        Assert.True(profile.IsBanned);
+        _playerProfileRepositoryMock.Verify(r => r.UpdateAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -123,9 +122,12 @@ public class ModerationReviewServiceTests
         var profile = CreateValidProfile(applicationUserId);
         _playerProfileRepositoryMock.Setup(r => r.GetByIdAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
 
+        profile.Ban();
+
         await _sut.UnbanProfileAsync(profile.Id);
 
-        _identityServiceMock.Verify(s => s.UnbanUserAsync(applicationUserId), Times.Once);
+        Assert.False(profile.IsBanned);
+        _playerProfileRepositoryMock.Verify(r => r.UpdateAsync(profile, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

@@ -23,6 +23,7 @@ import { ErrorMessageComponent } from '../../shared/error-message/error-message'
 import { InlineErrorComponent } from '../../shared/inline-error/inline-error';
 import { LoadingTextComponent } from '../../shared/loading-text/loading-text';
 import { ProfileCompletionBarComponent } from './completion-bar/profile-completion-bar';
+import { DeleteAccount } from './delete-account/delete-account';
 
 @Component({
   selector: 'app-profile',
@@ -36,6 +37,7 @@ import { ProfileCompletionBarComponent } from './completion-bar/profile-completi
     InlineErrorComponent,
     LoadingTextComponent,
     ProfileCompletionBarComponent,
+    DeleteAccount,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.css',

@@ -35,7 +35,8 @@ public class PlayerProfileRepository : IPlayerProfileRepository
 
     public async Task UpdateAsync(PlayerProfile profile, CancellationToken cancellationToken = default)
     {
-        _dbContext.PlayerProfiles.Update(profile);
+        // "profile" já vem rastreado — nada de .Update(), que regravaria a linha inteira e poderia
+        // desfazer um banimento feito ao mesmo tempo (mesmo motivo documentado em ChatRepository).
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -51,7 +52,7 @@ public class PlayerProfileRepository : IPlayerProfileRepository
 
         // Exclusão do próprio usuário logado + bloqueados acontece aqui, ANTES de
         // Count/Skip/Take — filtrar isso depois em memória quebraria a contagem total e a paginação.
-        query = query.Where(p => !excludedProfileIds.Contains(p.Id));
+        query = query.Where(p => p.BannedAtUtc == null && !excludedProfileIds.Contains(p.Id));
 
         if (filter.Platform is not null)
         {

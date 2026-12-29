@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using GtaConnect.Application.Common;
-using GtaConnect.Application.Features.Auth;
 using GtaConnect.Application.Features.Chat;
 using GtaConnect.Application.Features.Feed;
 using GtaConnect.Application.Features.Moderation;
 using GtaConnect.Application.Features.ModerationReview;
+using GtaConnect.Application.Features.PlayerSearch;
 using GtaConnect.Domain.Enums;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
@@ -97,7 +97,10 @@ public class SocialAndModerationTests(ApiFactory factory)
     public async Task Moderacao_DenunciaRevisaoEBanimento()
     {
         var (ana, beto) = (await TestPlayer.RegisterAsync(factory), await TestPlayer.RegisterAsync(factory));
-        var moderator = await TestPlayer.RegisterAsync(factory, ApiFactory.ModeratorEmail);
+        var moderator = await TestPlayer.RegisterModeratorAsync(factory);
+        var betoPost = await PostAsync(beto, "Post do Beto");
+        await beto.SetProfileAsync(Region.CentroOeste);
+        Assert.Contains((await SearchCentroOesteAsync(ana)).Items, p => p.Id == beto.ProfileId);
         (await ana.Http.PostAsJsonAsync("/api/moderation/reports", new ReportRequestDto(beto.ProfileId, ReportReason.Assedio, "detalhes"))).EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.Forbidden, (await ana.Http.GetAsync("/api/moderation/review")).StatusCode);
@@ -108,7 +111,12 @@ public class SocialAndModerationTests(ApiFactory factory)
         (await moderator.Http.PostAsync($"/api/moderation/review/reports/{detail.Reports.Single().Id}/mark-reviewed", null)).EnsureSuccessStatusCode();
         (await moderator.Http.PostAsync($"/api/moderation/review/{beto.ProfileId}/ban", null)).EnsureSuccessStatusCode();
 
+        // O token que Beto já tinha para de valer na hora, sem esperar expirar.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await beto.Http.GetAsync("/api/profile/me")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await LoginAsync(beto)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ana.Http.GetAsync($"/api/players/{beto.ProfileId}")).StatusCode);
+        Assert.DoesNotContain((await SearchCentroOesteAsync(ana)).Items, p => p.Id == beto.ProfileId);
+        Assert.DoesNotContain((await ana.Http.GetAsync<PagedResultDto<PostSummaryDto>>("/api/feed?page=1&pageSize=50")).Items, p => p.Id == betoPost.Id);
         var reviewed = (await moderator.Http.GetAsync<List<ReportedProfileSummaryDto>>("/api/moderation/review")).Single(r => r.ProfileId == beto.ProfileId);
         Assert.Equal((0, true), (reviewed.PendingCount, reviewed.IsBanned));
 
@@ -116,8 +124,10 @@ public class SocialAndModerationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(beto)).StatusCode);
     }
 
-    private Task<HttpResponseMessage> LoginAsync(TestPlayer player) =>
-        factory.CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequestDto(player.Auth.Email, TestPlayer.Password));
+    private Task<HttpResponseMessage> LoginAsync(TestPlayer player) => TestPlayer.LoginAsync(factory, player.Auth.Email);
+
+    private static Task<PagedResultDto<PlayerSummaryDto>> SearchCentroOesteAsync(TestPlayer player) =>
+        player.Http.GetAsync<PagedResultDto<PlayerSummaryDto>>($"/api/players?region={(int)Region.CentroOeste}");
 
     private static async Task<PostSummaryDto> PostAsync(TestPlayer player, string content)
     {

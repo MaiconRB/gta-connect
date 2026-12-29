@@ -23,12 +23,25 @@ public class LocalDiskPhotoStorageService : IPhotoStorageService
     public Task<string> SavePostPhotoAsync(Stream content, string fileName, CancellationToken cancellationToken = default) =>
         SavePhotoAsync(content, fileName, "posts", cancellationToken);
 
+    public Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default)
+    {
+        var uploadsRoot = Path.GetFullPath(Path.Combine(WebRootPath, "uploads")) + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(Path.Combine(WebRootPath, relativePath.TrimStart('/')));
+
+        // O caminho vem do banco, mas nunca apagar nada fora de uploads/ não custa nada.
+        if (fullPath.StartsWith(uploadsRoot, StringComparison.Ordinal) && File.Exists(fullPath))
+        {
+            File.Delete(fullPath);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private string WebRootPath => _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+
     private async Task<string> SavePhotoAsync(Stream content, string fileName, string subfolder, CancellationToken cancellationToken)
     {
-        var webRootPath = _environment.WebRootPath
-            ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
-
-        var directory = Path.Combine(webRootPath, "uploads", subfolder);
+        var directory = Path.Combine(WebRootPath, "uploads", subfolder);
         Directory.CreateDirectory(directory);
 
         // Nunca reaproveita o nome vindo do cliente além da extensão — evita colisão,

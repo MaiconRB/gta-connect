@@ -2,7 +2,9 @@ using GtaConnect.Application.Resources;
 using GtaConnect.Domain.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Npgsql;
 
 namespace GtaConnect.Api.Middleware;
 
@@ -62,6 +64,19 @@ public class GlobalExceptionHandler : IExceptionHandler
             NotFoundException notFoundException => (
                 StatusCodes.Status404NotFound,
                 _localizer["NotFound_Message", notFoundException.EntityName ?? string.Empty, notFoundException.Key ?? string.Empty],
+                []),
+
+            // Regra de domínio que nenhum validador pegou antes (ex: aceitar um pedido já respondido).
+            // Só as lançadas pelo Domain: ArgumentException de outro lugar é defeito nosso, e continua 500.
+            ArgumentException when exception.Source == typeof(NotFoundException).Assembly.GetName().Name => (
+                StatusCodes.Status400BadRequest,
+                _localizer["DomainRule_Title"],
+                []),
+
+            // Duas requisições iguais ao mesmo tempo (ex: clique duplo) — o índice único barrou a segunda.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => (
+                StatusCodes.Status409Conflict,
+                _localizer["Conflict_Title"],
                 []),
 
             _ => (

@@ -45,12 +45,9 @@ public class ReportRepository : IReportRepository
                 TotalCount = g.Count(),
             };
 
-        // Users vem do IdentityDbContext (AspNetUsers) — cruzado só pra saber se a conta
-        // está banida (LockoutEnd), sem precisar de N chamadas a IIdentityService.
         var query =
             from g in grouped
             join p in _dbContext.PlayerProfiles on g.ReportedProfileId equals p.Id
-            join u in _dbContext.Users on p.ApplicationUserId equals u.Id
             orderby g.PendingCount descending, g.TotalCount descending
             select new ReportedProfileSummaryDto(
                 p.Id,
@@ -58,7 +55,7 @@ public class ReportRepository : IReportRepository
                 p.AvatarPath,
                 g.PendingCount,
                 g.TotalCount,
-                u.LockoutEnd != null && u.LockoutEnd > DateTimeOffset.UtcNow);
+                p.BannedAtUtc != null);
 
         return await query.ToListAsync(cancellationToken);
     }

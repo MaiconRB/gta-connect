@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using System.Text;
+using GtaConnect.Api.Common;
 using GtaConnect.Api.Hubs;
 using GtaConnect.Api.Middleware;
 using GtaConnect.Application;
@@ -19,6 +21,7 @@ const string ChatHubPath = "/hubs/chat";
 var supportedCultures = new[] { "pt-BR", "en" };
 
 var builder = WebApplication.CreateBuilder(args);
+var frontendUrl = builder.Configuration["FrontendUrl"] is { Length: > 0 } configuredUrl ? configuredUrl : "http://localhost:4200";
 
 // Add services to the container.
 
@@ -31,7 +34,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Feito aqui (API/Program.cs) para manter Application sem dependencia de IConfiguration.
 builder.Services.Configure<GtaConnect.Application.Common.AuthOptions>(options =>
 {
-    options.FrontendUrl = builder.Configuration["FrontendUrl"] ?? "http://localhost:4200";
+    options.FrontendUrl = frontendUrl;
     options.ModeratorEmails = builder.Configuration.GetSection("ModeratorEmails").Get<string[]>() ?? [];
 });
 
@@ -76,23 +79,26 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
                 return Task.CompletedTask;
             },
+            OnTokenValidated = ValidateSessionAsync,
         };
     });
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(options => options.AddFilter<SessionHubFilter>());
 builder.Services.AddSingleton<IUserIdProvider, ChatHubUserIdProvider>();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(FrontendCorsPolicy, policy =>
     {
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins(frontendUrl)
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
 });
+
+builder.Services.AddApiRateLimiting(builder.Configuration);
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>();
@@ -165,11 +171,15 @@ app.UseStaticFiles(new StaticFileOptions
         [".webp"] = "image/webp",
     }),
     ServeUnknownFileTypes = false,
+    // Impede o navegador de "adivinhar" outro tipo a partir do conteúdo enviado pelo usuário.
+    OnPrepareResponse = context => context.Context.Response.Headers.XContentTypeOptions = "nosniff",
 });
 
 app.UseCors(FrontendCorsPolicy);
 
 app.UseAuthentication();
+// Depois da autenticação para contar por usuário, e não por IP, quem está logado.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -177,3 +187,25 @@ app.MapHub<ChatHub>(ChatHubPath);
 app.MapHealthChecks("/health");
 
 app.Run();
+
+static async Task ValidateSessionAsync(TokenValidatedContext context)
+{
+    var services = context.HttpContext.RequestServices;
+    var user = context.Principal!;
+
+    var isValid = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+        && await services.GetRequiredService<SessionValidator>().IsValidAsync(
+            userId, user.FindFirstValue(SessionValidator.SecurityStampClaim), context.HttpContext.RequestAborted);
+
+    // Quem saiu da lista de moderadores perde o acesso sem esperar o token expirar.
+    if (isValid && user.IsInRole("Moderator"))
+    {
+        var moderatorEmails = services.GetRequiredService<IOptions<GtaConnect.Application.Common.AuthOptions>>().Value.ModeratorEmails;
+        isValid = moderatorEmails.Contains(user.FindFirstValue(ClaimTypes.Email), StringComparer.OrdinalIgnoreCase);
+    }
+
+    if (!isValid)
+    {
+        context.Fail("Sessão encerrada.");
+    }
+}

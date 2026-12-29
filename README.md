@@ -29,7 +29,8 @@ O GTA Connect registra as sessões jogadas entre conexões aceitas e transforma 
 - **Reputação por sessão:** só avalia quem participou de uma sessão registrada entre conexões aceitas. Reavaliar atualiza o registro em vez de duplicar.
 - **Domínio rico:** entidades com factory methods e invariantes protegidas, sem dependência de infraestrutura.
 - **Tradução ponta a ponta:** até os erros de validação do back-end chegam no idioma do usuário, via `Accept-Language`.
-- **Moderação com roles:** painel de denúncias protegido pelo ASP.NET Identity, com banimento pelo lockout nativo.
+- **Moderação com roles:** painel de denúncias protegido pelo ASP.NET Identity, com acesso só para e-mail confirmado.
+- **Sessão que o servidor encerra na hora:** cada requisição confere o JWT com o estado da conta. Trocar a senha, ser banido ou excluir a conta derruba as sessões abertas.
 
 ## Arquitetura
 
@@ -69,7 +70,7 @@ O contexto completo do produto e o histórico de decisões estão no [PROJETO.md
 - **Perfil e busca:** tags de estilo de jogo, disponibilidade e região, com busca por compatibilidade que mostra o motivo do match
 - **Conexões e reputação:** pedido e aceite mútuo, registro de sessão e avaliação
 - **Social:** chat 1:1 em tempo real, feed com fotos e curtidas, notificações e presença
-- **Segurança:** verificação de e-mail, bloqueio, denúncia e moderação
+- **Segurança:** verificação de e-mail, recuperação de senha, limite de tentativas, exclusão de conta, bloqueio, denúncia e moderação
 - **Experiência:** onboarding guiado, barra de completude do perfil, português e inglês
 
 | Chat | Reputação |
@@ -78,11 +79,11 @@ O contexto completo do produto e o histórico de decisões estão no [PROJETO.md
 
 ## Testes
 
-225 testes automatizados, executados no GitHub Actions a cada push na `main` e a cada pull request:
+247 testes automatizados, executados no GitHub Actions a cada push na `main` e a cada pull request:
 
-- **198 unitários** (xUnit): entidades, validators e services
-- **23 de integração** (xUnit): API real contra um PostgreSQL descartável, com Testcontainers, incluindo SignalR
-- **4 no front-end**
+- **209 unitários** (xUnit): entidades, validators e services
+- **32 de integração** (xUnit): API real contra um PostgreSQL descartável, com Testcontainers, incluindo SignalR
+- **6 no front-end**
 
 Os testes de integração precisam do Docker aberto.
 
@@ -154,7 +155,7 @@ Cria cerca de 24 perfis de teste, com e-mail no padrão `seed.*@gtaconnect.local
 
 MVP completo e funcional em ambiente local.
 
-**Próximos passos:** reforço de segurança (recuperação de senha, limite de requisições e LGPD), evolução da reputação e deploy. Detalhes na seção 13 do [PROJETO.md](PROJETO.md).
+**Próximos passos:** evolução da reputação, páginas de termos e privacidade (LGPD) e deploy. Detalhes na seção 13 do [PROJETO.md](PROJETO.md).
 
 ---
 

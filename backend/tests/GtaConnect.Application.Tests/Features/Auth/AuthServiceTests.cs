@@ -16,6 +16,8 @@ public class AuthServiceTests
     private readonly Mock<IPlayerProfileRepository> _playerProfileRepositoryMock = new();
     private readonly Mock<IJwtTokenGenerator> _jwtTokenGeneratorMock = new();
     private readonly Mock<IEmailService> _emailServiceMock = new();
+    private readonly Mock<IAccountDeletionRepository> _accountDeletionRepositoryMock = new();
+    private readonly Mock<IPhotoStorageService> _photoStorageServiceMock = new();
     private readonly AuthService _sut;
 
     public AuthServiceTests()
@@ -29,6 +31,10 @@ public class AuthServiceTests
             _emailServiceMock.Object,
             new RegisterRequestValidator(NoOpStringLocalizer.Create()),
             new LoginRequestValidator(),
+            new ForgotPasswordRequestValidator(),
+            new ResetPasswordRequestValidator(NoOpStringLocalizer.Create()),
+            _accountDeletionRepositoryMock.Object,
+            _photoStorageServiceMock.Object,
             NoOpStringLocalizer.Create(),
             authOptions);
     }
@@ -48,7 +54,7 @@ public class AuthServiceTests
             .ReturnsAsync("fake-encoded-token");
 
         _jwtTokenGeneratorMock
-            .Setup(g => g.GenerateToken(userId, request.Email, request.DisplayName, It.IsAny<IReadOnlyList<string>>()))
+            .Setup(g => g.GenerateToken(userId, request.Email, request.DisplayName, It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Returns(new JwtToken("fake-token", DateTime.UtcNow.AddHours(1)));
 
         var response = await _sut.RegisterAsync(request);
@@ -87,22 +93,23 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task RegisterAsync_ComEmailNaoModerador_ChamaSyncComFalse()
+    public async Task RegisterAsync_ComEmailDaListaDeModeradores_NaoViraModeradorSemConfirmar()
     {
         var userId = Guid.NewGuid();
-        var request = new RegisterRequestDto("jogador@exemplo.com", "Senha123", "JogadorPS5", Platform.Ps5, GameTitle.GtaV);
+        var request = new RegisterRequestDto("moderador@exemplo.com", "Senha123", "JogadorPS5", Platform.Ps5, GameTitle.GtaV);
 
         _identityServiceMock
             .Setup(s => s.CreateUserAsync(request.Email, request.Password))
             .ReturnsAsync(new CreateUserResult(true, userId, []));
+        _identityServiceMock.Setup(s => s.GenerateEmailConfirmationTokenAsync(userId)).ReturnsAsync("fake-token");
         _jwtTokenGeneratorMock
-            .Setup(g => g.GenerateToken(userId, request.Email, request.DisplayName, It.IsAny<IReadOnlyList<string>>()))
+            .Setup(g => g.GenerateToken(userId, request.Email, request.DisplayName, It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Returns(new JwtToken("fake-token", DateTime.UtcNow.AddHours(1)));
 
-        var response = await _sut.RegisterAsync(request);
+        var response = await CreateSutWithModerator("moderador@exemplo.com").RegisterAsync(request);
 
         Assert.False(response.IsModerator);
-        _identityServiceMock.Verify(s => s.SyncModeratorRoleAsync(userId, false), Times.Once);
+        _identityServiceMock.Verify(s => s.SyncModeratorRoleAsync(It.IsAny<Guid>(), true), Times.Never);
     }
 
     [Fact]
@@ -125,7 +132,7 @@ public class AuthServiceTests
             .ReturnsAsync(true);
 
         _jwtTokenGeneratorMock
-            .Setup(g => g.GenerateToken(userId, request.Email, profile.DisplayName, It.IsAny<IReadOnlyList<string>>()))
+            .Setup(g => g.GenerateToken(userId, request.Email, profile.DisplayName, It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Returns(new JwtToken("fake-token", DateTime.UtcNow.AddHours(1)));
 
         var response = await _sut.LoginAsync(request);
@@ -156,13 +163,13 @@ public class AuthServiceTests
         _identityServiceMock
             .Setup(s => s.ValidateCredentialsAsync(request.Email, request.Password))
             .ReturnsAsync(userId);
-        _identityServiceMock
-            .Setup(s => s.IsUserBannedAsync(userId))
-            .ReturnsAsync(true);
+        var profile = PlayerProfile.Create(userId, "Banido", Platform.Ps5, GameTitle.GtaV);
+        profile.Ban();
+        _playerProfileRepositoryMock.Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
 
         await Assert.ThrowsAsync<ValidationAppException>(() => _sut.LoginAsync(request));
 
-        _jwtTokenGeneratorMock.Verify(g => g.GenerateToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()), Times.Never);
+        _jwtTokenGeneratorMock.Verify(g => g.GenerateToken(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()), Times.Never);
     }
 
     [Fact]
@@ -171,22 +178,14 @@ public class AuthServiceTests
         var userId = Guid.NewGuid();
         var request = new LoginRequestDto("moderador@exemplo.com", "Senha123");
         var profile = PlayerProfile.Create(userId, "Moderador", Platform.Ps5, GameTitle.GtaV);
-        var authOptions = Options.Create(new AuthOptions { ModeratorEmails = ["moderador@exemplo.com"] });
-        var sut = new AuthService(
-            _identityServiceMock.Object,
-            _playerProfileRepositoryMock.Object,
-            _jwtTokenGeneratorMock.Object,
-            _emailServiceMock.Object,
-            new RegisterRequestValidator(NoOpStringLocalizer.Create()),
-            new LoginRequestValidator(),
-            NoOpStringLocalizer.Create(),
-            authOptions);
+        var sut = CreateSutWithModerator(request.Email);
 
         _identityServiceMock.Setup(s => s.ValidateCredentialsAsync(request.Email, request.Password)).ReturnsAsync(userId);
         _playerProfileRepositoryMock.Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        _identityServiceMock.Setup(s => s.IsEmailConfirmedAsync(userId)).ReturnsAsync(true);
         _identityServiceMock.Setup(s => s.SyncModeratorRoleAsync(userId, true)).ReturnsAsync(true);
         _jwtTokenGeneratorMock
-            .Setup(g => g.GenerateToken(userId, request.Email, profile.DisplayName, It.IsAny<IReadOnlyList<string>>()))
+            .Setup(g => g.GenerateToken(userId, request.Email, profile.DisplayName, It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Returns(new JwtToken("fake-token", DateTime.UtcNow.AddHours(1)));
 
         var response = await sut.LoginAsync(request);
@@ -292,4 +291,68 @@ public class AuthServiceTests
 
         await Assert.ThrowsAsync<NotFoundException>(() => _sut.ResendConfirmationEmailAsync(userId));
     }
+
+    [Fact]
+    public async Task LoginAsync_ComEmailModeradorNaoConfirmado_NaoConcedeModerador()
+    {
+        var userId = Guid.NewGuid();
+        var request = new LoginRequestDto("moderador@exemplo.com", "Senha123");
+        var profile = PlayerProfile.Create(userId, "Impostor", Platform.Ps5, GameTitle.GtaV);
+        _identityServiceMock.Setup(s => s.ValidateCredentialsAsync(request.Email, request.Password)).ReturnsAsync(userId);
+        _identityServiceMock.Setup(s => s.IsEmailConfirmedAsync(userId)).ReturnsAsync(false);
+        _playerProfileRepositoryMock.Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+        _jwtTokenGeneratorMock
+            .Setup(g => g.GenerateToken(userId, request.Email, profile.DisplayName, It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
+            .Returns(new JwtToken("fake-token", DateTime.UtcNow.AddHours(1)));
+
+        await CreateSutWithModerator(request.Email).LoginAsync(request);
+
+        _identityServiceMock.Verify(s => s.SyncModeratorRoleAsync(userId, false), Times.Once);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_QuandoOPerfilNaoESalvo_DesfazAConta()
+    {
+        var userId = Guid.NewGuid();
+        var request = new RegisterRequestDto("jogador@exemplo.com", "Senha123", "JogadorPS5", Platform.Ps5, GameTitle.GtaV);
+        _identityServiceMock.Setup(s => s.CreateUserAsync(request.Email, request.Password)).ReturnsAsync(new CreateUserResult(true, userId, []));
+        _playerProfileRepositoryMock.Setup(r => r.AddAsync(It.IsAny<PlayerProfile>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RegisterAsync(request));
+
+        _identityServiceMock.Verify(s => s.DeleteUserAsync(userId), Times.Once);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_SemContaComOEmail_NaoEnviaNemAcusa()
+    {
+        await _sut.ForgotPasswordAsync(new ForgotPasswordRequestDto("ninguem@exemplo.com"));
+
+        _emailServiceMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_ComSenhaErrada_NaoApagaNada()
+    {
+        var userId = Guid.NewGuid();
+        _identityServiceMock.Setup(s => s.GetUserEmailAsync(userId)).ReturnsAsync("jogador@exemplo.com");
+
+        await Assert.ThrowsAsync<ValidationAppException>(() => _sut.DeleteAccountAsync(userId, "errada"));
+
+        _accountDeletionRepositoryMock.VerifyNoOtherCalls();
+    }
+
+    private AuthService CreateSutWithModerator(string moderatorEmail) => new(
+        _identityServiceMock.Object,
+        _playerProfileRepositoryMock.Object,
+        _jwtTokenGeneratorMock.Object,
+        _emailServiceMock.Object,
+        new RegisterRequestValidator(NoOpStringLocalizer.Create()),
+        new LoginRequestValidator(),
+        new ForgotPasswordRequestValidator(),
+        new ResetPasswordRequestValidator(NoOpStringLocalizer.Create()),
+        _accountDeletionRepositoryMock.Object,
+        _photoStorageServiceMock.Object,
+        NoOpStringLocalizer.Create(),
+        Options.Create(new AuthOptions { ModeratorEmails = [moderatorEmail] }));
 }

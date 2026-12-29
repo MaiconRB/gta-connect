@@ -13,20 +13,17 @@ public class ModerationReviewService : IModerationReviewService
     private readonly IFeedRepository _feedRepository;
     private readonly IFeedService _feedService;
     private readonly IPlayerProfileRepository _playerProfileRepository;
-    private readonly IIdentityService _identityService;
 
     public ModerationReviewService(
         IReportRepository reportRepository,
         IFeedRepository feedRepository,
         IFeedService feedService,
-        IPlayerProfileRepository playerProfileRepository,
-        IIdentityService identityService)
+        IPlayerProfileRepository playerProfileRepository)
     {
         _reportRepository = reportRepository;
         _feedRepository = feedRepository;
         _feedService = feedService;
         _playerProfileRepository = playerProfileRepository;
-        _identityService = identityService;
     }
 
     public Task<IReadOnlyList<ReportedProfileSummaryDto>> GetReportedProfilesAsync(CancellationToken cancellationToken = default)
@@ -41,9 +38,8 @@ public class ModerationReviewService : IModerationReviewService
 
         var reports = await _reportRepository.GetByReportedProfileAsync(profileId, cancellationToken);
         var recentPosts = await _feedRepository.GetByAuthorAsync(profileId, RecentPostsLimit, cancellationToken);
-        var isBanned = await _identityService.IsUserBannedAsync(profile.ApplicationUserId);
 
-        return new ReportedProfileDetailDto(profile.Id, profile.DisplayName, profile.AvatarPath, isBanned, reports, recentPosts);
+        return new ReportedProfileDetailDto(profile.Id, profile.DisplayName, profile.AvatarPath, profile.IsBanned, reports, recentPosts);
     }
 
     public async Task MarkReportReviewedAsync(Guid userId, Guid reportId, CancellationToken cancellationToken = default)
@@ -63,7 +59,8 @@ public class ModerationReviewService : IModerationReviewService
         var profile = await _playerProfileRepository.GetByIdAsync(profileId, cancellationToken)
             ?? throw new NotFoundException(nameof(PlayerProfile), profileId);
 
-        await _identityService.BanUserAsync(profile.ApplicationUserId);
+        profile.Ban();
+        await _playerProfileRepository.UpdateAsync(profile, cancellationToken);
     }
 
     public async Task UnbanProfileAsync(Guid profileId, CancellationToken cancellationToken = default)
@@ -71,7 +68,8 @@ public class ModerationReviewService : IModerationReviewService
         var profile = await _playerProfileRepository.GetByIdAsync(profileId, cancellationToken)
             ?? throw new NotFoundException(nameof(PlayerProfile), profileId);
 
-        await _identityService.UnbanUserAsync(profile.ApplicationUserId);
+        profile.Unban();
+        await _playerProfileRepository.UpdateAsync(profile, cancellationToken);
     }
 
     public Task DeletePostAsModeratorAsync(Guid postId, CancellationToken cancellationToken = default)

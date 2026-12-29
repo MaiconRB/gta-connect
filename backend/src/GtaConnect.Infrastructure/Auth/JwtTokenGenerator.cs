@@ -16,7 +16,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         _settings = settings.Value;
     }
 
-    public JwtToken GenerateToken(Guid userId, string email, string displayName, IReadOnlyList<string> roles)
+    public JwtToken GenerateToken(Guid userId, string email, string displayName, string securityStamp, IReadOnlyList<string> roles)
     {
         var expiresAtUtc = DateTime.UtcNow.AddMinutes(_settings.ExpirationMinutes);
 
@@ -26,6 +26,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new(JwtRegisteredClaimNames.Email, email),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new("display_name", displayName),
+            new(SessionValidator.SecurityStampClaim, securityStamp),
         };
 
         // ClaimTypes.Role (não só "role") pra bater exatamente com o que [Authorize(Roles=...)]

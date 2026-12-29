@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.RegularExpressions;
 using GtaConnect.Application.Features.Auth;
 using GtaConnect.Domain.Enums;
 using GtaConnect.Infrastructure.Persistence;
@@ -58,11 +57,7 @@ public class AuthAndDatabaseTests(ApiFactory factory)
     public async Task ConfirmarEmail_ComOLinkEnviado_MarcaComoConfirmado()
     {
         var player = await TestPlayer.RegisterAsync(factory);
-        // O reenvio é aguardado pela API; o e-mail do cadastro é disparado sem espera.
-        (await player.Http.PostAsync("/api/auth/resend-confirmation", null)).EnsureSuccessStatusCode();
-        var query = Regex.Match(factory.Emails.LastBodyTo(player.Auth.Email), "confirmar-email(\\?[^\"]+)\"").Groups[1].Value;
-
-        (await factory.CreateClient().GetAsync($"/api/auth/confirm-email{query}")).EnsureSuccessStatusCode();
+        await player.ConfirmEmailAsync(factory);
 
         var auth = await (await LoginAsync(player.Auth.Email, TestPlayer.Password)).ReadAsync<AuthResponseDto>();
         Assert.True(auth.EmailConfirmed);
@@ -84,6 +79,5 @@ public class AuthAndDatabaseTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().PostAsync("/api/dev/seed", null)).StatusCode);
     }
 
-    private Task<HttpResponseMessage> LoginAsync(string email, string password) =>
-        factory.CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequestDto(email, password));
+    private Task<HttpResponseMessage> LoginAsync(string email, string password) => TestPlayer.LoginAsync(factory, email, password);
 }

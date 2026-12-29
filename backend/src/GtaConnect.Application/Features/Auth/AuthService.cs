@@ -18,6 +18,10 @@ public class AuthService : IAuthService
     private readonly IEmailService _emailService;
     private readonly IValidator<RegisterRequestDto> _registerValidator;
     private readonly IValidator<LoginRequestDto> _loginValidator;
+    private readonly IValidator<ForgotPasswordRequestDto> _forgotPasswordValidator;
+    private readonly IValidator<ResetPasswordRequestDto> _resetPasswordValidator;
+    private readonly IAccountDeletionRepository _accountDeletionRepository;
+    private readonly IPhotoStorageService _photoStorageService;
     private readonly IStringLocalizer<SharedResource> _localizer;
     private readonly string _frontendUrl;
     private readonly string[] _moderatorEmails;
@@ -29,6 +33,10 @@ public class AuthService : IAuthService
         IEmailService emailService,
         IValidator<RegisterRequestDto> registerValidator,
         IValidator<LoginRequestDto> loginValidator,
+        IValidator<ForgotPasswordRequestDto> forgotPasswordValidator,
+        IValidator<ResetPasswordRequestDto> resetPasswordValidator,
+        IAccountDeletionRepository accountDeletionRepository,
+        IPhotoStorageService photoStorageService,
         IStringLocalizer<SharedResource> localizer,
         IOptions<AuthOptions> authOptions)
     {
@@ -38,6 +46,10 @@ public class AuthService : IAuthService
         _emailService = emailService;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
+        _forgotPasswordValidator = forgotPasswordValidator;
+        _resetPasswordValidator = resetPasswordValidator;
+        _accountDeletionRepository = accountDeletionRepository;
+        _photoStorageService = photoStorageService;
         _localizer = localizer;
         _frontendUrl = authOptions.Value.FrontendUrl;
         _moderatorEmails = authOptions.Value.ModeratorEmails;
@@ -53,17 +65,23 @@ public class AuthService : IAuthService
             throw new ValidationAppException("email", string.Join(" ", createResult.Errors.Distinct()));
         }
 
-        var profile = PlayerProfile.Create(createResult.UserId!.Value, request.DisplayName, request.Platform, request.GameTitle);
-        await _playerProfileRepository.AddAsync(profile, cancellationToken);
+        var userId = createResult.UserId!.Value;
+        var profile = PlayerProfile.Create(userId, request.DisplayName, request.Platform, request.GameTitle);
+        try
+        {
+            await _playerProfileRepository.AddAsync(profile, cancellationToken);
+        }
+        catch
+        {
+            // Sem isto sobraria uma conta sem perfil, que não consegue entrar nem se cadastrar de novo.
+            await _identityService.DeleteUserAsync(userId);
+            throw;
+        }
 
-        // Envia o e-mail de confirmacao de forma fire-and-forget:
-        // uma falha no envio nao impede o cadastro — o usuario pode pedir reenvio depois.
-        _ = SendConfirmationEmailAsync(createResult.UserId.Value, request.Email, CancellationToken.None);
+        await SendConfirmationEmailAsync(userId, request.Email, cancellationToken);
 
-        var isModerator = await _identityService.SyncModeratorRoleAsync(createResult.UserId.Value, IsConfiguredModeratorEmail(request.Email));
-
-        var token = _jwtTokenGenerator.GenerateToken(createResult.UserId.Value, request.Email, profile.DisplayName, RolesFor(isModerator));
-        return new AuthResponseDto(token.Value, token.ExpiresAtUtc, request.Email, profile.DisplayName, EmailConfirmed: false, isModerator);
+        // Conta nova nunca nasce moderadora: o e-mail ainda não foi confirmado (ver LoginAsync).
+        return await CreateSessionAsync(userId, request.Email, profile, emailConfirmed: false, isModerator: false);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
@@ -76,19 +94,28 @@ public class AuthService : IAuthService
             throw new ValidationAppException("credentials", _localizer["InvalidCredentials"]);
         }
 
-        if (await _identityService.IsUserBannedAsync(userId.Value))
+        var profile = await _playerProfileRepository.GetByUserIdAsync(userId.Value, cancellationToken)
+            ?? throw new NotFoundException(nameof(PlayerProfile), userId.Value);
+
+        if (profile.IsBanned)
         {
             throw new ValidationAppException("credentials", _localizer["Account_Banned"]);
         }
 
-        var profile = await _playerProfileRepository.GetByUserIdAsync(userId.Value, cancellationToken)
-            ?? throw new NotFoundException(nameof(PlayerProfile), userId.Value);
-
         var emailConfirmed = await _identityService.IsEmailConfirmedAsync(userId.Value);
-        var isModerator = await _identityService.SyncModeratorRoleAsync(userId.Value, IsConfiguredModeratorEmail(request.Email));
 
-        var token = _jwtTokenGenerator.GenerateToken(userId.Value, request.Email, profile.DisplayName, RolesFor(isModerator));
-        return new AuthResponseDto(token.Value, token.ExpiresAtUtc, request.Email, profile.DisplayName, emailConfirmed, isModerator);
+        // Exigir a confirmação é o que prova que a pessoa é dona do e-mail da lista. Sem isso,
+        // bastava se cadastrar com ele para virar moderador.
+        var isModerator = await _identityService.SyncModeratorRoleAsync(userId.Value, emailConfirmed && IsConfiguredModeratorEmail(request.Email));
+
+        return await CreateSessionAsync(userId.Value, request.Email, profile, emailConfirmed, isModerator);
+    }
+
+    private async Task<AuthResponseDto> CreateSessionAsync(Guid userId, string email, PlayerProfile profile, bool emailConfirmed, bool isModerator)
+    {
+        var securityStamp = await _identityService.GetSecurityStampAsync(userId);
+        var token = _jwtTokenGenerator.GenerateToken(userId, email, profile.DisplayName, securityStamp, RolesFor(isModerator));
+        return new AuthResponseDto(token.Value, token.ExpiresAtUtc, email, profile.DisplayName, emailConfirmed, isModerator);
     }
 
     private bool IsConfiguredModeratorEmail(string email) =>
@@ -121,26 +148,69 @@ public class AuthService : IAuthService
         await SendConfirmationEmailAsync(userId, email, cancellationToken);
     }
 
-    private async Task SendConfirmationEmailAsync(Guid userId, string email, CancellationToken cancellationToken)
+    public async Task ForgotPasswordAsync(ForgotPasswordRequestDto request, CancellationToken cancellationToken = default)
     {
-        try
+        await _forgotPasswordValidator.ValidateAndThrowAppExceptionAsync(request, cancellationToken);
+
+        if (await _identityService.GeneratePasswordResetTokenAsync(request.Email) is not { } reset)
         {
-            var encodedToken = await _identityService.GenerateEmailConfirmationTokenAsync(userId);
-            var confirmUrl = $"{_frontendUrl}/confirmar-email?userId={userId}&token={Uri.EscapeDataString(encodedToken)}";
-
-            var subject = "Confirme seu e-mail — GTA Connect";
-            var html = BuildConfirmationEmailHtml(confirmUrl);
-
-            await _emailService.SendEmailAsync(email, subject, html, cancellationToken);
+            return;
         }
-        catch
+
+        await _emailService.SendEmailAsync(
+            request.Email,
+            "Redefina sua senha — GTA Connect",
+            BuildEmailHtml(
+                "Recebemos um pedido para trocar a senha da sua conta.",
+                "Criar nova senha",
+                $"{_frontendUrl}/redefinir-senha?userId={reset.UserId}&token={Uri.EscapeDataString(reset.Token)}",
+                "Se você não pediu a troca, ignore este e-mail: sua senha continua a mesma."),
+            cancellationToken);
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequestDto request, CancellationToken cancellationToken = default)
+    {
+        await _resetPasswordValidator.ValidateAndThrowAppExceptionAsync(request, cancellationToken);
+
+        if (!await _identityService.ResetPasswordAsync(request.UserId, request.Token, request.NewPassword))
         {
-            // Falha no envio nao deve derrubar o fluxo principal.
-            // O usuario pode pedir reenvio depois pelo banner no app.
+            throw new ValidationAppException("token", _localizer["Password_InvalidResetToken"]);
         }
     }
 
-    private static string BuildConfirmationEmailHtml(string confirmUrl) => $"""
+    public async Task DeleteAccountAsync(Guid userId, string password, CancellationToken cancellationToken = default)
+    {
+        var email = await _identityService.GetUserEmailAsync(userId)
+            ?? throw new NotFoundException("User", userId);
+
+        if (await _identityService.ValidateCredentialsAsync(email, password) != userId)
+        {
+            throw new ValidationAppException("password", _localizer["Account_WrongPassword"]);
+        }
+
+        var photoPaths = await _accountDeletionRepository.DeleteAccountAsync(userId, cancellationToken);
+        foreach (var photoPath in photoPaths)
+        {
+            await _photoStorageService.DeleteAsync(photoPath, CancellationToken.None);
+        }
+    }
+
+    private async Task SendConfirmationEmailAsync(Guid userId, string email, CancellationToken cancellationToken)
+    {
+        var encodedToken = await _identityService.GenerateEmailConfirmationTokenAsync(userId);
+
+        await _emailService.SendEmailAsync(
+            email,
+            "Confirme seu e-mail — GTA Connect",
+            BuildEmailHtml(
+                "Clique no botão abaixo para confirmar seu e-mail e ativar sua conta.",
+                "Confirmar e-mail",
+                $"{_frontendUrl}/confirmar-email?userId={userId}&token={Uri.EscapeDataString(encodedToken)}",
+                "Se você não criou uma conta no GTA Connect, ignore este e-mail."),
+            cancellationToken);
+    }
+
+    private static string BuildEmailHtml(string message, string buttonLabel, string url, string footer) => $"""
         <!DOCTYPE html>
         <html lang="pt-BR">
         <body style="margin:0;padding:0;background:#0A0612;font-family:system-ui,sans-serif;color:#e5e5e5;">
@@ -148,19 +218,13 @@ public class AuthService : IAuthService
             <tr><td align="center" style="padding:40px 16px;">
               <table width="560" cellpadding="0" cellspacing="0" style="background:#13101f;border-radius:12px;border:1px solid #2a2040;">
                 <tr><td style="padding:40px 40px 24px;">
-                  <h1 style="margin:0 0 8px;font-size:24px;color:#FF3EC9;font-weight:700;">GTA Connect</h1>
-                  <p style="margin:0 0 24px;color:#a0a0b0;font-size:14px;">Confirme seu e-mail para garantir acesso completo</p>
-                  <p style="margin:0 0 32px;line-height:1.6;">
-                    Clique no botao abaixo para confirmar seu e-mail e ativar sua conta.
-                  </p>
-                  <a href="{confirmUrl}"
+                  <h1 style="margin:0 0 24px;font-size:24px;color:#FF3EC9;font-weight:700;">GTA Connect</h1>
+                  <p style="margin:0 0 32px;line-height:1.6;">{message}</p>
+                  <a href="{url}"
                      style="display:inline-block;padding:14px 32px;background:#FF3EC9;color:#0A0612;font-weight:700;font-size:15px;border-radius:8px;text-decoration:none;">
-                    Confirmar e-mail
+                    {buttonLabel}
                   </a>
-                  <p style="margin:32px 0 0;font-size:12px;color:#6060a0;">
-                    Se voce nao criou uma conta no GTA Connect, ignore este e-mail.
-                    Este link expira em 24 horas.
-                  </p>
+                  <p style="margin:32px 0 0;font-size:12px;color:#8f7fae;">{footer} Este link expira em 24 horas.</p>
                 </td></tr>
               </table>
             </td></tr>

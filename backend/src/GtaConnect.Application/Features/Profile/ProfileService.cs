@@ -1,4 +1,5 @@
 using FluentValidation;
+using GtaConnect.Application.Common;
 using GtaConnect.Application.Common.Extensions;
 using GtaConnect.Application.Common.Interfaces;
 using GtaConnect.Application.Resources;
@@ -10,7 +11,6 @@ namespace GtaConnect.Application.Features.Profile;
 
 public class ProfileService : IProfileService
 {
-    private static readonly string[] AllowedAvatarExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     private const long MaxAvatarSizeBytes = 2 * 1024 * 1024;
 
     private readonly IPlayerProfileRepository _playerProfileRepository;
@@ -49,22 +49,24 @@ public class ProfileService : IProfileService
 
     public async Task<ProfileResponseDto> UploadAvatarAsync(Guid userId, Stream content, string fileName, long contentLength, CancellationToken cancellationToken = default)
     {
-        var extension = Path.GetExtension(fileName).ToLowerInvariant();
-        if (!AllowedAvatarExtensions.Contains(extension))
-        {
-            throw new ValidationAppException("avatar", _localizer["Profile_AvatarInvalidType"]);
-        }
-
         if (contentLength > MaxAvatarSizeBytes)
         {
             throw new ValidationAppException("avatar", _localizer["Profile_AvatarTooLarge"]);
         }
 
+        var extension = await ImageSignature.DetectExtensionAsync(content, cancellationToken)
+            ?? throw new ValidationAppException("avatar", _localizer["Profile_AvatarInvalidType"]);
+
         var profile = await GetProfileOrThrowAsync(userId, cancellationToken);
 
-        var avatarPath = await _photoStorageService.SaveAvatarAsync(content, fileName, cancellationToken);
-        profile.SetAvatar(avatarPath);
+        var previousAvatarPath = profile.AvatarPath;
+        profile.SetAvatar(await _photoStorageService.SaveAvatarAsync(content, $"avatar{extension}", cancellationToken));
         await _playerProfileRepository.UpdateAsync(profile, cancellationToken);
+
+        if (previousAvatarPath is not null)
+        {
+            await _photoStorageService.DeleteAsync(previousAvatarPath, cancellationToken);
+        }
 
         return ToDto(profile);
     }

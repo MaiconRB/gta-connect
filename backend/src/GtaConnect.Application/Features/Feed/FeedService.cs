@@ -11,7 +11,6 @@ namespace GtaConnect.Application.Features.Feed;
 
 public class FeedService : IFeedService
 {
-    private static readonly string[] AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
     private const long MaxPhotoSizeBytes = 2 * 1024 * 1024;
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -62,18 +61,15 @@ public class FeedService : IFeedService
         string? photoPath = null;
         if (photoContent is not null)
         {
-            var extension = Path.GetExtension(photoFileName ?? string.Empty).ToLowerInvariant();
-            if (!AllowedPhotoExtensions.Contains(extension))
-            {
-                throw new ValidationAppException("photo", _localizer["Feed_PhotoInvalidType"]);
-            }
-
             if (photoContentLength > MaxPhotoSizeBytes)
             {
                 throw new ValidationAppException("photo", _localizer["Feed_PhotoTooLarge"]);
             }
 
-            photoPath = await _photoStorageService.SavePostPhotoAsync(photoContent, photoFileName!, cancellationToken);
+            var extension = await ImageSignature.DetectExtensionAsync(photoContent, cancellationToken)
+                ?? throw new ValidationAppException("photo", _localizer["Feed_PhotoInvalidType"]);
+
+            photoPath = await _photoStorageService.SavePostPhotoAsync(photoContent, $"post{extension}", cancellationToken);
         }
 
         var author = await GetProfileOrThrowAsync(userId, cancellationToken);
@@ -121,7 +117,7 @@ public class FeedService : IFeedService
             throw new NotFoundException(nameof(Post), postId);
         }
 
-        await _feedRepository.DeletePostAsync(post, cancellationToken);
+        await DeletePostAndPhotoAsync(post, cancellationToken);
     }
 
     public async Task DeletePostAsModeratorAsync(Guid postId, CancellationToken cancellationToken = default)
@@ -129,7 +125,17 @@ public class FeedService : IFeedService
         var post = await _feedRepository.GetPostByIdAsync(postId, cancellationToken)
             ?? throw new NotFoundException(nameof(Post), postId);
 
+        await DeletePostAndPhotoAsync(post, cancellationToken);
+    }
+
+    private async Task DeletePostAndPhotoAsync(Post post, CancellationToken cancellationToken)
+    {
         await _feedRepository.DeletePostAsync(post, cancellationToken);
+
+        if (post.PhotoPath is not null)
+        {
+            await _photoStorageService.DeleteAsync(post.PhotoPath, cancellationToken);
+        }
     }
 
     public async Task<LikeToggleResultDto> ToggleLikeAsync(Guid userId, Guid postId, CancellationToken cancellationToken = default)
